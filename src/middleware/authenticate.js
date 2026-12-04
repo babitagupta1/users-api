@@ -1,15 +1,28 @@
+
 import { unauthorized } from '../utils/http-error.js';
 
-// Authentication = "WHO are you?"  Reads "Authorization: Bearer <accessToken>" and sets req.user = { id, role }.
+// Checks Bearer access token and Redis denylist.
 export function createAuthenticate(tokenService) {
-  return function authenticate(req, res, next) {
+  return async function authenticate(req, res, next) {
     const [scheme, token] = (req.get('authorization') ?? '').split(' ');
+
     if (!/^Bearer$/i.test(scheme) || !token) {
       res.set('WWW-Authenticate', 'Bearer');
       return next(unauthorized('Missing Bearer access token'));
     }
+
     try {
-      req.user = tokenService.verifyAccessToken(token);
+      const user = tokenService.verifyAccessToken(token);
+
+      if (await tokenService.isAccessTokenDenied(user.jti)) {
+        throw unauthorized('Access token revoked');
+      }
+
+      req.user = {
+        id: user.id,
+        role: user.role,
+      };
+
       next();
     } catch (err) {
       res.set('WWW-Authenticate', 'Bearer error="invalid_token"');

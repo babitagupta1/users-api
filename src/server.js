@@ -6,7 +6,6 @@ import { bootstrapAdmin } from './data/bootstrap-admin.js';
 import { createPool } from './db/pool.js';
 
 const pool = createPool();
-
 const container = createContainer({ pool });
 
 try {
@@ -14,6 +13,7 @@ try {
 } catch (error) {
   console.error('Application startup failed:', error);
   await pool.end();
+  await container.redis.quit();
   process.exit(1);
 }
 
@@ -35,7 +35,8 @@ function shutdown(signal) {
   console.log(`${signal} received — shutting down`);
 
   server.close(async () => {
-    await pool.end();
+    await container.pool.end();
+    await container.redis.quit();
     process.exit(0);
   });
 

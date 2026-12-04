@@ -3,17 +3,16 @@
   "version": "1.0.0",
   "description": "",
   "main": "index.js",
- 
-"scripts": {
-  "test": "vitest run",
-  "dev": "node --env-file-if-exists=.env --watch src/server.js",
-  "start": "node --env-file-if-exists=.env src/server.js",
-  "test:watch": "vitest",
-  "db:up": "docker compose up -d",
-  "db:down": "docker compose down",
-  "db:migrate": "node --env-file-if-exists=.env src/db/run-migrate.js",
-  "db:psql": "docker compose exec postgres psql -U users -d users_api"
-},
+  "scripts": {
+    "test": "vitest run",
+    "dev": "node --env-file-if-exists=.env --watch src/server.js",
+    "start": "node --env-file-if-exists=.env src/server.js",
+    "test:watch": "vitest",
+    "db:up": "docker compose up -d",
+    "db:down": "docker compose down",
+    "db:migrate": "node --env-file-if-exists=.env src/db/run-migrate.js",
+    "db:psql": "docker compose exec postgres psql -U users -d users_api"
+  },
   "keywords": [],
   "author": "",
   "license": "ISC",
@@ -23,6 +22,7 @@
     "@aws-sdk/s3-request-presigner": "^3.1158.0",
     "cookie-parser": "^1.4.7",
     "express": "^5.2.1",
+    "ioredis": "^6.1.0",
     "jsonwebtoken": "^9.0.3",
     "multer": "^2.5.0",
     "pg": "^8.23.1",
