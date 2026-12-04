@@ -15,6 +15,8 @@ import { TokenService } from './services/token.service.js';
 import { UsersService } from './services/users.service.js';
 import { LocalDiskStorage } from './storage/local-disk.storage.js';
 import { S3Storage } from './storage/s3.storage.js';
+import { createPool } from './db/pool.js';
+import { createRedis } from './redis.js';
 
 // Select local disk or S3 storage based on configuration.
 function createStorage(uploads) {
@@ -30,13 +32,13 @@ function createStorage(uploads) {
 
 // Composition root: creates and connects the application dependencies.
 export function createContainer(overrides = {}) {
-  const pool = overrides.pool;
-
+  const pool = overrides.pool ?? (config.databaseUrl ? createPool() : null);
+const redis = overrides.redis ?? createRedis();
   const usersRepository =
     overrides.usersRepository ?? new UsersRepository(pool);
 
   const refreshTokensRepository =
-    overrides.refreshTokensRepository ?? new RefreshTokensRepository();
+  overrides.refreshTokensRepository ?? new RefreshTokensRepository(redis);
 
   const usersService =
     overrides.usersService ??
@@ -45,11 +47,14 @@ export function createContainer(overrides = {}) {
       verify: overrides.verifyPassword,
     });
 
-  const tokenService = new TokenService(refreshTokensRepository, {
+  const tokenService = new TokenService(
+  refreshTokensRepository,
+  redis,
+  {
     ...config.auth,
     ...overrides.auth,
-  });
-
+  },
+);
   const authService = new AuthService(usersService, tokenService);
 
   const githubClient = new GithubOAuthClient(
@@ -81,6 +86,7 @@ export function createContainer(overrides = {}) {
 
   return {
     pool,
+    redis,
     usersRepository,
     refreshTokensRepository,
     usersService,
