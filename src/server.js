@@ -3,17 +3,20 @@ import { createApp } from './app.js';
 import { config } from './config/env.js';
 import { createContainer } from './container.js';
 import { bootstrapAdmin } from './data/bootstrap-admin.js';
-import { createPool } from './db/pool.js';
+import { prisma } from './db/prisma.js';
 
-const pool = createPool();
-const container = createContainer({ pool });
+const container = createContainer({ prisma });
 
 try {
+  await prisma.$connect();
+
   await bootstrapAdmin(container.usersService, config.admin);
 } catch (error) {
   console.error('Application startup failed:', error);
-  await pool.end();
+
+  await prisma.$disconnect();
   await container.redis.quit();
+
   process.exit(1);
 }
 
@@ -35,7 +38,7 @@ function shutdown(signal) {
   console.log(`${signal} received — shutting down`);
 
   server.close(async () => {
-    await container.pool.end();
+    await prisma.$disconnect();
     await container.redis.quit();
     process.exit(0);
   });

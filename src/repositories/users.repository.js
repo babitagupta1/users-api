@@ -1,157 +1,127 @@
 
+import { Prisma } from '@prisma/client';
 import { InMemoryRepository } from './in-memory.repository.js';
 
-const FIELD_MAP = {
-  firstName: 'first_name',
-  lastName: 'last_name',
-  email: 'email',
-  phone: 'phone',
-  dateOfBirth: 'date_of_birth',
-  address: 'address',
-  role: 'role',
-  passwordHash: 'password_hash',
-  githubId: 'github_id',
-  avatar: 'avatar',
-};
-
-function mapUser(row) {
-  if (!row) return null;
+function mapUser(user) {
+  if (!user) return null;
 
   return {
-    id: row.id,
-    firstName: row.first_name,
-    lastName: row.last_name,
-    email: row.email,
-    phone: row.phone,
-    dateOfBirth: row.date_of_birth instanceof Date
-      ? row.date_of_birth.toISOString().slice(0, 10)
-      : row.date_of_birth,
-    address: row.address,
-    role: row.role,
-    passwordHash: row.password_hash,
-    githubId: row.github_id,
-    avatar: row.avatar,
-    createdAt: row.created_at instanceof Date
-      ? row.created_at.toISOString()
-      : row.created_at,
-    updatedAt: row.updated_at instanceof Date
-      ? row.updated_at.toISOString()
-      : row.updated_at,
+    id: user.id,
+    firstName: user.firstName,
+    lastName: user.lastName,
+    email: user.email,
+    phone: user.phone,
+    dateOfBirth: user.dateOfBirth
+      ? user.dateOfBirth.toISOString().slice(0, 10)
+      : null,
+    address: user.address,
+    role: user.role,
+    passwordHash: user.passwordHash,
+    githubId: user.githubId,
+    avatar: user.avatar,
+    createdAt: user.createdAt.toISOString(),
+    updatedAt: user.updatedAt.toISOString(),
   };
 }
 
-export class UsersRepository extends InMemoryRepository {
-  constructor(pool) {
-    super();
-    this.pool = pool;
+function prepareData(data) {
+  const result = { ...data };
+
+  if (result.dateOfBirth) {
+    result.dateOfBirth = new Date(`${result.dateOfBirth}T00:00:00.000Z`);
   }
 
+  if (result.avatar === null) {
+    result.avatar = Prisma.DbNull;
+  }
+
+  return result;
+}
+
+export class UsersRepository extends InMemoryRepository {
+  constructor(prismaClient = null) {
+  super();
+  this.prisma = prismaClient;
+}
   async findAll() {
-    if (!this.pool) return super.findAll();
+    if (!this.prisma) return super.findAll();
 
-    const result = await this.pool.query(
-      'SELECT * FROM users ORDER BY created_at DESC'
-    );
+    const users = await this.prisma.user.findMany({
+      orderBy: { createdAt: 'desc' },
+    });
 
-    return result.rows.map(mapUser);
+    return users.map(mapUser);
   }
 
   async findById(id) {
-    if (!this.pool) return super.findById(id);
+    if (!this.prisma) return super.findById(id);
 
-    const result = await this.pool.query(
-      'SELECT * FROM users WHERE id = $1',
-      [id]
-    );
+    const user = await this.prisma.user.findUnique({
+      where: { id },
+    });
 
-    return mapUser(result.rows[0]);
+    return mapUser(user);
   }
 
   async findByEmail(email) {
-    if (!this.pool) {
+    if (!this.prisma) {
       return super.findOne(
-        (user) => user.email === email.toLowerCase()
+        (user) => user.email?.toLowerCase() === email.toLowerCase(),
       );
     }
 
-    const result = await this.pool.query(
-      'SELECT * FROM users WHERE lower(email) = lower($1)',
-      [email]
-    );
+    const user = await this.prisma.user.findFirst({
+      where: {
+        email: {
+          equals: email,
+          mode: 'insensitive',
+        },
+      },
+    });
 
-    return mapUser(result.rows[0]);
+    return mapUser(user);
   }
 
   async findByGithubId(githubId) {
-    if (!this.pool) {
+    if (!this.prisma) {
       return super.findOne((user) => user.githubId === githubId);
     }
 
-    const result = await this.pool.query(
-      'SELECT * FROM users WHERE github_id = $1',
-      [githubId]
-    );
+    const user = await this.prisma.user.findUnique({
+      where: { githubId },
+    });
 
-    return mapUser(result.rows[0]);
+    return mapUser(user);
   }
 
   async create(data) {
-    if (!this.pool) return super.create(data);
+    if (!this.prisma) return super.create(data);
 
-    const fields = Object.keys(FIELD_MAP).filter(
-      (field) => data[field] !== undefined
-    );
+    const user = await this.prisma.user.create({
+      data: prepareData(data),
+    });
 
-    const columns = fields.map((field) => FIELD_MAP[field]);
-    const values = fields.map((field) => data[field]);
-    const placeholders = fields.map(
-      (_, index) => `$${index + 1}`
-    );
-
-    const result = await this.pool.query(
-      `INSERT INTO users (${columns.join(', ')})
-       VALUES (${placeholders.join(', ')})
-       RETURNING *`,
-      values
-    );
-
-    return mapUser(result.rows[0]);
+    return mapUser(user);
   }
 
   async update(id, changes) {
-    if (!this.pool) return super.update(id, changes);
+    if (!this.prisma) return super.update(id, changes);
 
-    const fields = Object.keys(FIELD_MAP).filter(
-      (field) => changes[field] !== undefined
-    );
+    const user = await this.prisma.user.update({
+      where: { id },
+      data: prepareData(changes),
+    });
 
-    if (fields.length === 0) return this.findById(id);
-
-    const assignments = fields.map(
-      (field, index) => `${FIELD_MAP[field]} = $${index + 2}`
-    );
-
-    const values = fields.map((field) => changes[field]);
-
-    const result = await this.pool.query(
-      `UPDATE users
-       SET ${assignments.join(', ')}, updated_at = now()
-       WHERE id = $1
-       RETURNING *`,
-      [id, ...values]
-    );
-
-    return mapUser(result.rows[0]);
+    return mapUser(user);
   }
 
   async delete(id) {
-    if (!this.pool) return super.delete(id);
+    if (!this.prisma) return super.delete(id);
 
-    const result = await this.pool.query(
-      'DELETE FROM users WHERE id = $1 RETURNING id',
-      [id]
-    );
+    await this.prisma.user.delete({
+      where: { id },
+    });
 
-    return result.rowCount > 0;
+    return true;
   }
 }

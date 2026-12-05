@@ -5,6 +5,8 @@ import { AvatarController } from './controllers/avatar.controller.js';
 import { UsersController } from './controllers/users.controller.js';
 import { createAuthenticate } from './middleware/authenticate.js';
 import { createImageUpload } from './middleware/uploade.js';
+import { prisma } from './db/prisma.js';
+import { createRedis } from './redis.js';
 import { RefreshTokensRepository } from './repositories/refresh-tokens.repository.js';
 import { UsersRepository } from './repositories/users.repository.js';
 import { AuthService } from './services/auth.service.js';
@@ -15,8 +17,6 @@ import { TokenService } from './services/token.service.js';
 import { UsersService } from './services/users.service.js';
 import { LocalDiskStorage } from './storage/local-disk.storage.js';
 import { S3Storage } from './storage/s3.storage.js';
-import { createPool } from './db/pool.js';
-import { createRedis } from './redis.js';
 
 // Select local disk or S3 storage based on configuration.
 function createStorage(uploads) {
@@ -30,15 +30,20 @@ function createStorage(uploads) {
   });
 }
 
-// Composition root: creates and connects the application dependencies.
+// Composition root: creates and connects application dependencies.
 export function createContainer(overrides = {}) {
-  const pool = overrides.pool ?? (config.databaseUrl ? createPool() : null);
-const redis = overrides.redis ?? createRedis();
+  const prismaClient =
+    overrides.prisma ??
+    (process.env.NODE_ENV === 'test' ? null : prisma);
+
+  const redis = overrides.redis ?? createRedis();
+
   const usersRepository =
-    overrides.usersRepository ?? new UsersRepository(pool);
+    overrides.usersRepository ?? new UsersRepository(prismaClient);
 
   const refreshTokensRepository =
-  overrides.refreshTokensRepository ?? new RefreshTokensRepository(redis);
+    overrides.refreshTokensRepository ??
+    new RefreshTokensRepository(redis);
 
   const usersService =
     overrides.usersService ??
@@ -48,13 +53,14 @@ const redis = overrides.redis ?? createRedis();
     });
 
   const tokenService = new TokenService(
-  refreshTokensRepository,
-  redis,
-  {
-    ...config.auth,
-    ...overrides.auth,
-  },
-);
+    refreshTokensRepository,
+    redis,
+    {
+      ...config.auth,
+      ...overrides.auth,
+    },
+  );
+
   const authService = new AuthService(usersService, tokenService);
 
   const githubClient = new GithubOAuthClient(
@@ -62,11 +68,10 @@ const redis = overrides.redis ?? createRedis();
     { fetch: overrides.fetch },
   );
 
-  // Assignment 2.4: Avatar and image upload
+  // Avatar and image upload dependencies.
   const uploads = { ...config.uploads, ...overrides.uploads };
 
-  const storage =
-    overrides.storage ?? createStorage(uploads);
+  const storage = overrides.storage ?? createStorage(uploads);
 
   const imageService = new ImageService();
 
@@ -85,7 +90,7 @@ const redis = overrides.redis ?? createRedis();
   });
 
   return {
-    pool,
+    prisma: prismaClient,
     redis,
     usersRepository,
     refreshTokensRepository,
@@ -101,7 +106,6 @@ const redis = overrides.redis ?? createRedis();
       githubClient,
     ),
 
-    // Assignment 2.4 dependencies
     storage,
     uploads,
     avatarService,
