@@ -11,7 +11,8 @@
     "db:up": "docker compose up -d",
     "db:down": "docker compose down",
     "db:migrate": "node --env-file-if-exists=.env src/db/run-migrate.js",
-    "db:psql": "docker compose exec postgres psql -U users -d users_api"
+    "db:psql": "docker compose exec postgres psql -U users -d users_api",
+    "postinstall": "prisma skills sync || exit 0"
   },
   "keywords": [],
   "author": "",
@@ -20,6 +21,7 @@
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1158.0",
     "@aws-sdk/s3-request-presigner": "^3.1158.0",
+    "@prisma/client": "^6.19.0",
     "cookie-parser": "^1.4.7",
     "express": "^5.2.1",
     "ioredis": "^6.1.0",
@@ -29,6 +31,7 @@
     "sharp": "^0.35.5"
   },
   "devDependencies": {
+    "prisma": "^6.19.0",
     "supertest": "^7.3.1",
     "vitest": "^5.0.3"
   }

@@ -1,0 +1,30 @@
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  firstName    String    @map("first_name")
+  lastName     String    @map("last_name")
+  email        String
+  phone        String?
+  dateOfBirth  DateTime? @map("date_of_birth") @db.Date
+  address      String?
+  role         String    @default("customer")
+  passwordHash String?   @map("password_hash")
+  githubId     String?   @map("github_id")
+  avatar       Json?     @db.JsonB
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+updatedAt    DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+@@unique([email], map: "users_email_lower_uidx")
+@@unique([githubId], map: "users_github_id_uidx")
+  @@index([role], map: "users_role_idx")
+  @@index([createdAt(sort: Desc)], map: "users_created_at_idx")
+  @@map("users")
+}

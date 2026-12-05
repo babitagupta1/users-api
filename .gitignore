@@ -2,3 +2,5 @@ node_modules/
 .env
 sita.txt
 admin.txtuploads/
+
+/src/generated/prisma
